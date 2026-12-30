@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lights Out, Ears On</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="live-region" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+
+  <div id="ui">
+    <div class="eyebrow" id="eyebrow" data-i18n="eyebrow">NEON ALLEY &middot; AFTER RAIN</div>
+    <h1 id="game-title">Lights Out, Ears On</h1>
+    <p id="tagline" data-i18n="tagline">The lights will go out. Find the cafe door by ear.</p>
+    <p id="title-note" class="title-note" data-i18n="titleBlackoutNote">The screen will go black a few seconds after Start. Find the cafe door by listening.</p>
+    <p id="title-keys" class="title-keys" data-i18n="titleKeys">Keys: W / ↑ forward · S / ↓ back · A D / ← → turn · Space give up · Enter start</p>
+    <div class="actions">
+      <button id="start-btn" type="button" disabled data-i18n="start">Start</button>
+      <button id="sv-btn-title" type="button" class="sv-toggle-btn" aria-pressed="false" data-i18n="soundView">Sound view</button>
+      <span id="seed-label"></span>
+    </div>
+    <p id="loading-note" class="loading-note" data-i18n="loadingStreet">Loading the street...</p>
+  </div>
+
+  <div id="intro-banner" class="card" tabindex="-1" style="display:none">
+    <div class="eyebrow" data-i18n="introEyebrow">GET READY · LISTEN FOR THE BELL</div>
+    <p class="intro-warn" data-i18n="introWarn">The screen will go dark in a moment. Follow the cafe bell to the door.</p>
+    <p class="intro-controls" data-i18n="introControls">W / ↑ forward · S / ↓ back · A D / ← → turn · Space give up · 45 s limit</p>
+    <div class="intro-count-row"><span data-i18n="introLights">Lights out in</span> <strong id="intro-count">4</strong><span data-i18n="secondsShort">s</span></div>
+  </div>
+
+  <div id="blackout" role="application" tabindex="0" data-i18n-aria="appLabel" aria-label="Walking in the dark. W or Up Arrow: forward. S or Down Arrow: back. A or Left Arrow: turn left. D or Right Arrow: turn right. Space: give up." style="display:none">
+    <canvas id="ear-canvas" aria-hidden="true"></canvas>
+    <div id="listening-hud">
+      <div class="breath-ring" aria-hidden="true"></div>
+      <div id="listening-text" data-i18n="listeningText">Listening... follow the bell</div>
+      <div id="listening-hint" data-i18n="darkKeyHint">W/↑ move · A D turn · V sound view · Space give up</div>
+      <div id="listening-time">Time left: 45.0 s</div>
+    </div>
+    <p id="sound-warning" data-i18n="noSound" style="position:absolute;left:16px;right:16px;top:64px;margin:0;text-align:center;font-size:15px;line-height:1.5;color:#ffd27a;z-index:5;pointer-events:none" hidden></p>
+    <button id="sv-btn-walk" type="button" class="sv-toggle-btn sv-walk-btn" aria-pressed="false" data-i18n="soundView">Sound view</button>
+  </div>
+
+  <div id="touch-controls" style="display:none">
+    <div class="tc-cluster tc-left-cluster">
+      <button type="button" class="tc-btn" id="tc-left" data-act="left" data-i18n-aria="touchLeft" aria-label="Turn left">&#9664;</button>
+      <button type="button" class="tc-btn" id="tc-right" data-act="right" data-i18n-aria="touchRight" aria-label="Turn right">&#9654;</button>
+    </div>
+    <div class="tc-cluster tc-right-cluster">
+      <button type="button" class="tc-btn" id="tc-forward" data-act="forward" data-i18n-aria="touchForward" aria-label="Move forward">&#9650;</button>
+      <button type="button" class="tc-btn" id="tc-back" data-act="back" data-i18n-aria="touchBack" aria-label="Move back">&#9660;</button>
+    </div>
+    <button type="button" id="tc-giveup" data-i18n="touchGiveUp" data-i18n-aria="touchGiveUp" aria-label="Give up">Give up</button>
+  </div>
+
+  <div id="reveal-labels" aria-hidden="true" style="display:none"></div>
+  <div id="reveal-fade" aria-hidden="true" style="display:none"></div>
+
+  <div id="result-panel" class="card" role="region" aria-labelledby="result-title" style="display:none">
+    <div class="eyebrow" data-i18n="resultEyebrow">ROUND OVER</div>
+    <h2 id="result-title" tabindex="-1">You found the cafe!</h2>
+    <dl class="result-stats">
+      <div class="stat-row"><dt data-i18n="labelArrived">Arrived</dt><dd id="result-arrived">Yes</dd></div>
+      <div class="stat-row stat-reason"><dt data-i18n="reasonLabel">Ended by</dt><dd id="result-reason">Arrived</dd></div>
+      <div class="stat-row"><dt data-i18n="labelTime">Time</dt><dd id="result-time">0.00 s</dd></div>
+      <div class="stat-row"><dt data-i18n="labelLength">Path length</dt><dd id="result-length">0.00 m</dd></div>
+      <div class="stat-row"><dt data-i18n="labelDoorWas">Door was</dt><dd id="result-straight">0.00 m</dd></div>
+      <div class="stat-row" id="result-still-row" style="display:none"><dt data-i18n="labelStillToGo">Still to go</dt><dd id="result-still">0.00 m</dd></div>
+      <div class="stat-row"><dt data-i18n="labelBumps">Bumps</dt><dd class="count-dd"><span id="result-bumps">0</span> <span id="result-bump-names" class="stat-names"></span></dd></div>
+      <div class="stat-row"><dt data-i18n="labelNear">Near misses</dt><dd class="count-dd"><span id="result-near">0</span> <span id="result-near-names" class="stat-names"></span></dd></div>
+    </dl>
+    <p id="result-summary" class="sr-only"></p>
+    <div class="actions">
+      <button id="again-btn" type="button" data-i18n="playAgain">Play again</button>
+      <button id="same-btn" type="button" data-i18n="sameStreet">Same street</button>
+    </div>
+    <div id="result-hint" data-i18n="resultHint">Enter: Play again (next seed)</div>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/CopyShader.js"></script>
+  <script src="vendor/LuminosityHighPassShader.js"></script>
+  <script src="vendor/EffectComposer.js"></script>
+  <script src="vendor/RenderPass.js"></script>
+  <script src="vendor/ShaderPass.js"></script>
+  <script src="vendor/UnrealBloomPass.js"></script>
+  <script src="vendor/Reflector.js"></script>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/geom.js"></script>
+  <script src="js/buildings.js"></script>
+  <script src="js/props.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/sfx.js"></script>
+  <script src="js/audio-graph.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/stage.js"></script>
+  <script src="js/result-ui.js"></script>
+  <script src="js/reveal-facades.js"></script>
+  <script src="js/reveal-scene.js"></script>
+  <script src="js/reveal-focus.js"></script>
+  <script src="js/reveal-fx.js"></script>
+  <script src="js/reveal-labels.js"></script>
+  <script src="js/reveal-markers.js"></script>
+  <script src="js/reveal-camera.js"></script>
+  <script src="js/reveal.js"></script>
+  <script src="js/earview-hud.js"></script>
+  <script src="js/earview-world.js"></script>
+  <script src="js/earview-sense.js"></script>
+  <script src="js/earview-draw.js"></script>
+  <script src="js/soundview.js"></script>
+  <script src="js/title-camera.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
